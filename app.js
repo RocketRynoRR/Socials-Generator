@@ -35,6 +35,22 @@ const state = {
   logoUrl: "",
   logoEl: null,
   selectedLayout: LAYOUTS[0].id,
+  editorOffsets: {
+    textX: 0,
+    textY: 0,
+    buttonX: 0,
+    buttonY: 0,
+    logoX: 0,
+    logoY: 0,
+  },
+  dragEditor: {
+    active: false,
+    target: "",
+    startX: 0,
+    startY: 0,
+    startOffsets: null,
+  },
+  selectedPreviewRegions: [],
   videoFile: null,
   videoUrl: "",
   videoAnimation: 0,
@@ -247,6 +263,13 @@ function initImageGenerator() {
 
   $("#exportPngBtn").addEventListener("click", () => exportImage("png"));
   $("#exportJpgBtn").addEventListener("click", () => exportImage("jpeg"));
+  $("#resetDragBtn").addEventListener("click", () => {
+    state.editorOffsets = { textX: 0, textY: 0, buttonX: 0, buttonY: 0, logoX: 0, logoY: 0 };
+    $("#imageOffsetX").value = 0;
+    $("#imageOffsetY").value = 0;
+    renderLayouts();
+  });
+  initPreviewDragEditor();
 }
 
 async function handleImageFile(event) {
@@ -297,6 +320,12 @@ function getImageControls() {
     background: $("#backgroundColor").value,
     button: $("#buttonColor").value,
     text: $("#textColor").value,
+    textDragX: state.editorOffsets.textX,
+    textDragY: state.editorOffsets.textY,
+    buttonDragX: state.editorOffsets.buttonX,
+    buttonDragY: state.editorOffsets.buttonY,
+    logoDragX: state.editorOffsets.logoX,
+    logoDragY: state.editorOffsets.logoY,
   };
 }
 
@@ -360,6 +389,82 @@ function markSelectedLayout() {
   $$(".layout-card").forEach((card) => card.classList.toggle("is-selected", card.dataset.layout === state.selectedLayout));
 }
 
+function initPreviewDragEditor() {
+  const canvas = $("#selectedPreviewCanvas");
+  canvas.addEventListener("pointerdown", (event) => {
+    if (!state.imageEl) return;
+    const point = canvasPoint(event, canvas);
+    const target = pickDragTarget(point.x, point.y);
+    state.dragEditor = {
+      active: true,
+      target,
+      startX: point.x,
+      startY: point.y,
+      startOffsets: {
+        ...state.editorOffsets,
+        imageOffsetX: Number($("#imageOffsetX").value),
+        imageOffsetY: Number($("#imageOffsetY").value),
+      },
+    };
+    canvas.classList.add("is-dragging");
+    canvas.setPointerCapture(event.pointerId);
+  });
+
+  canvas.addEventListener("pointermove", (event) => {
+    if (!state.dragEditor.active) return;
+    const point = canvasPoint(event, canvas);
+    const dx = point.x - state.dragEditor.startX;
+    const dy = point.y - state.dragEditor.startY;
+    const start = state.dragEditor.startOffsets;
+
+    if (state.dragEditor.target === "text") {
+      state.editorOffsets.textX = start.textX + dx;
+      state.editorOffsets.textY = start.textY + dy;
+    } else if (state.dragEditor.target === "button") {
+      state.editorOffsets.buttonX = start.buttonX + dx;
+      state.editorOffsets.buttonY = start.buttonY + dy;
+    } else if (state.dragEditor.target === "logo") {
+      state.editorOffsets.logoX = start.logoX + dx;
+      state.editorOffsets.logoY = start.logoY + dy;
+    } else {
+      $("#imageOffsetX").value = clamp(start.imageOffsetX + (dx / (canvas.width * 0.35)) * 100, -100, 100);
+      $("#imageOffsetY").value = clamp(start.imageOffsetY + (dy / (canvas.height * 0.35)) * 100, -100, 100);
+    }
+
+    drawSelectedPreview(getSelectedPreset("image"), getImageContent(), getImageControls());
+  });
+
+  const finishDrag = (event) => {
+    if (!state.dragEditor.active) return;
+    state.dragEditor.active = false;
+    canvas.classList.remove("is-dragging");
+    if (event.pointerId !== undefined && canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    renderLayouts();
+  };
+
+  canvas.addEventListener("pointerup", finishDrag);
+  canvas.addEventListener("pointercancel", finishDrag);
+  canvas.addEventListener("pointerleave", finishDrag);
+}
+
+function canvasPoint(event, canvas) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * canvas.width,
+    y: ((event.clientY - rect.top) / rect.height) * canvas.height,
+  };
+}
+
+function pickDragTarget(x, y) {
+  const regions = [...state.selectedPreviewRegions].reverse();
+  const hit = regions.find((region) => x >= region.x && x <= region.x + region.w && y >= region.y && y <= region.y + region.h);
+  return hit?.type || "image";
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
 function drawSelectedPreview(preset, content, controls) {
   const canvas = $("#selectedPreviewCanvas");
   canvas.width = preset.width;
@@ -397,6 +502,8 @@ function drawPost(canvas, layoutId, preset, content, controls) {
   const dark = controls.background || state.settings.dark_colour || "#201c1c";
 
   ctx.clearRect(0, 0, w, h);
+  ctx._postControls = controls;
+  ctx._postRegions = [{ type: "image", x: 0, y: 0, w, h }];
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, w, h);
 
@@ -411,6 +518,9 @@ function drawPost(canvas, layoutId, preset, content, controls) {
   if (layoutId === "split-black-white") drawSplitBlackWhite(common);
   if (layoutId === "shopfront-frame") drawShopfrontFrame(common);
   drawLogo(ctx, w, h, controls.logoPlacement, light, dark);
+  if (canvas.id === "selectedPreviewCanvas") state.selectedPreviewRegions = ctx._postRegions || [];
+  delete ctx._postControls;
+  delete ctx._postRegions;
 }
 
 function drawCurvedDark({ ctx, w, h, accent, light, dark, content, controls }) {
@@ -589,6 +699,8 @@ function drawCurveLine(ctx, w, y, color, depth) {
 
 function drawTextBlock(ctx, content, x, y, width, controls, align, color, baseSize, accentColor) {
   const scale = controls.textScale || 1;
+  x += controls.textDragX || 0;
+  y += controls.textDragY || 0;
   const font = fontStack(state.settings.default_font || "Inter");
   const textAlign = controls.textAlign || align;
   ctx.textAlign = textAlign;
@@ -621,10 +733,13 @@ function drawTextBlock(ctx, content, x, y, width, controls, align, color, baseSi
     ctx.font = `600 ${baseSize * 0.38 * scale}px ${font}`;
     wrapText(ctx, content.tagline, tx, y + baseSize * 2.6 * scale, width, baseSize * 0.46 * scale);
   }
+  addRegion(ctx, "text", x - width * 0.04, y - baseSize * 0.16, width * 1.08, baseSize * 3.25 * scale);
   ctx.restore();
 }
 
 function drawButton(ctx, label, x, y, w, h, fill, color = "#fff") {
+  x += ctx._postControls?.buttonDragX || 0;
+  y += ctx._postControls?.buttonDragY || 0;
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, h * 0.22);
@@ -641,6 +756,7 @@ function drawButton(ctx, label, x, y, w, h, fill, color = "#fff") {
   ctx.strokeText(label, x + w / 2, y + h / 2, w * 0.86);
   ctx.fillText(label, x + w / 2, y + h / 2, w * 0.86);
   ctx.restore();
+  addRegion(ctx, "button", x, y, w, h);
 }
 
 function drawLogo(ctx, w, h, placement, light, dark, forcedX, forcedY, forcedSize) {
@@ -654,27 +770,57 @@ function drawLogo(ctx, w, h, placement, light, dark, forcedX, forcedY, forcedSiz
     x = w / 2;
     y = h - h * 0.08 - size / 2;
   }
-  if (placement === "badge") {
-    ctx.fillStyle = light;
-    ctx.beginPath();
-    ctx.arc(x, y, size * 0.64, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  x += ctx._postControls?.logoDragX || 0;
+  y += ctx._postControls?.logoDragY || 0;
+  drawLogoBacker(ctx, x, y, size, placement, light);
 
   if (state.logoEl) {
     const ratio = Math.min(size / state.logoEl.naturalWidth, size / state.logoEl.naturalHeight);
     const lw = state.logoEl.naturalWidth * ratio;
     const lh = state.logoEl.naturalHeight * ratio;
     ctx.drawImage(state.logoEl, x - lw / 2, y - lh / 2, lw, lh);
+    addRegion(ctx, "logo", x - size * 0.7, y - size * 0.7, size * 1.4, size * 1.4);
     return;
   }
 
-  ctx.fillStyle = placement === "badge" ? dark : "#111";
+  ctx.fillStyle = dark || "#111";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `800 ${size * 0.22}px "Barlow Condensed"`;
+  ctx.font = `800 ${size * 0.22}px ${fontStack("Barlow Condensed")}`;
   const name = state.settings.business_name || "Jigsaw";
   ctx.fillText(name.split(" ")[0], x, y, size * 1.2);
+  addRegion(ctx, "logo", x - size * 0.7, y - size * 0.7, size * 1.4, size * 1.4);
+}
+
+function drawLogoBacker(ctx, x, y, size, placement, light) {
+  const pad = size * 0.22;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.18)";
+  ctx.shadowBlur = Math.max(8, size * 0.08);
+  ctx.shadowOffsetY = Math.max(3, size * 0.04);
+  ctx.fillStyle = "#ffffff";
+  if (placement === "badge" || placement === "top-center" || placement === "bottom-center") {
+    ctx.beginPath();
+    ctx.arc(x, y, size * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.roundRect(x - size * 0.72, y - size * 0.48, size * 1.44, size * 0.96, size * 0.16);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.strokeStyle = light || "#ffffff";
+  ctx.lineWidth = Math.max(2, size * 0.025);
+  if (placement === "badge" || placement === "top-center" || placement === "bottom-center") {
+    ctx.beginPath();
+    ctx.arc(x, y, size * 0.72 + pad * 0.12, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function addRegion(ctx, type, x, y, w, h) {
+  if (!ctx._postRegions) return;
+  ctx._postRegions.push({ type, x, y, w, h });
 }
 
 function wrapText(ctx, text, x, y, maxWidth, lineHeight, stroke = false) {

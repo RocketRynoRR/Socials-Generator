@@ -280,6 +280,12 @@ input[type="range"] {
   font-weight: 900;
 }
 
+.small-button {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.85rem;
+}
+
 .primary-button {
   border: 0;
   background: var(--accent);
@@ -344,6 +350,20 @@ input[type="range"] {
   object-fit: contain;
   border-radius: var(--radius);
   background: #111;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+#selectedPreviewCanvas.is-dragging {
+  cursor: grabbing;
+}
+
+.drag-hint {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
 }
 
 .results-section {
