@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Social Media Post Generator</title>
+    <meta
+      name="description"
+      content="A mobile-first branded social media post generator for signage and print teams."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2317b8e7'/%3E%3Cpath d='M14 38h36v8H14zM18 18h28v8H18zM12 28h40v6H12z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">Signage social toolkit</p>
+        <h1>Social Media Post Generator</h1>
+      </div>
+      <button class="icon-button" id="themeToggle" type="button" aria-label="Toggle interface theme">
+        <span aria-hidden="true">◐</span>
+      </button>
+    </header>
+
+    <nav class="tab-bar" aria-label="App sections">
+      <button class="tab is-active" type="button" data-page="imagePage">Image Posts</button>
+      <button class="tab" type="button" data-page="videoPage">Video Posts</button>
+      <button class="tab" type="button" data-page="settingsPage">Settings</button>
+    </nav>
+
+    <main>
+      <section class="page is-active" id="imagePage">
+        <div class="tool-grid">
+          <form class="panel stack" id="imageForm">
+            <div class="panel-heading">
+              <h2>Create Image Post</h2>
+              <p>Upload a project photo, add copy, choose a size, then generate options.</p>
+            </div>
+
+            <label class="drop-zone" for="imageInput" id="imageDrop">
+              <input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" />
+              <span class="drop-icon">+</span>
+              <strong>Upload project image</strong>
+              <small>JPG, PNG or WEBP</small>
+            </label>
+
+            <div class="media-preview is-hidden" id="imagePreviewWrap">
+              <img id="imagePreview" alt="Uploaded project preview" />
+              <div class="preview-actions">
+                <button type="button" class="secondary-button" id="replaceImageBtn">Replace</button>
+                <button type="button" class="ghost-button" id="removeImageBtn">Remove</button>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <label>
+                <span>Title / main heading</span>
+                <input id="titleInput" type="text" value="Elevate your brand" />
+              </label>
+              <label>
+                <span>Subject line</span>
+                <input id="subjectInput" type="text" value="Ready to make a statement?" />
+              </label>
+              <label>
+                <span>Tagline</span>
+                <input id="taglineInput" type="text" value="Stand out with signage that works." />
+              </label>
+              <label>
+                <span>Button text</span>
+                <input id="ctaInput" type="text" value="Get noticed today!" />
+              </label>
+            </div>
+
+            <div class="split-fields">
+              <label>
+                <span>Platform size</span>
+                <select id="imagePresetSelect"></select>
+              </label>
+              <div class="custom-size" id="imageCustomSize">
+                <label>
+                  <span>Width</span>
+                  <input id="imageCustomWidth" type="number" min="320" max="4000" value="1080" />
+                </label>
+                <label>
+                  <span>Height</span>
+                  <input id="imageCustomHeight" type="number" min="320" max="4000" value="1080" />
+                </label>
+              </div>
+            </div>
+
+            <button class="primary-button" type="submit">Generate Posts</button>
+          </form>
+
+          <aside class="panel stack">
+            <div class="panel-heading">
+              <h2>Editing Controls</h2>
+              <p>Fine tune the selected layout before export.</p>
+            </div>
+
+            <div class="control-grid">
+              <label>
+                <span>Layout</span>
+                <select id="layoutSelect"></select>
+              </label>
+              <label>
+                <span>Logo placement</span>
+                <select id="logoPlacement">
+                  <option value="top-left">Top left</option>
+                  <option value="top-center">Top centre</option>
+                  <option value="top-right">Top right</option>
+                  <option value="bottom-center">Bottom centre</option>
+                  <option value="badge">Circle badge</option>
+                  <option value="none">No logo</option>
+                </select>
+              </label>
+              <label>
+                <span>Image zoom</span>
+                <input id="imageZoom" type="range" min="0.7" max="2" step="0.05" value="1" />
+              </label>
+              <label>
+                <span>Image horizontal position</span>
+                <input id="imageOffsetX" type="range" min="-100" max="100" step="1" value="0" />
+              </label>
+              <label>
+                <span>Image vertical position</span>
+                <input id="imageOffsetY" type="range" min="-100" max="100" step="1" value="0" />
+              </label>
+              <label>
+                <span>Text size</span>
+                <input id="textScale" type="range" min="0.7" max="1.4" step="0.05" value="1" />
+              </label>
+              <label>
+                <span>Text alignment</span>
+                <select id="textAlign">
+                  <option value="center">Centre</option>
+                  <option value="left">Left</option>
+                  <option value="right">Right</option>
+                </select>
+              </label>
+              <label>
+                <span>Background colour</span>
+                <input id="backgroundColor" type="color" value="#201c1c" />
+              </label>
+              <label>
+                <span>Button colour</span>
+                <input id="buttonColor" type="color" value="#17b8e7" />
+              </label>
+              <label>
+                <span>Text colour</span>
+                <input id="textColor" type="color" value="#ffffff" />
+              </label>
+              <label class="check-row">
+                <input id="showLogo" type="checkbox" checked />
+                <span>Show logo</span>
+              </label>
+            </div>
+
+            <div class="export-row">
+              <button class="secondary-button" id="exportPngBtn" type="button">Export PNG</button>
+              <button class="secondary-button" id="exportJpgBtn" type="button">Export JPG</button>
+            </div>
+          </aside>
+        </div>
+
+        <section class="results-section">
+          <div class="section-title">
+            <h2>Generated Options</h2>
+            <p id="imageStatus">Add an image and click Generate Posts.</p>
+          </div>
+          <div class="layout-grid" id="layoutGrid"></div>
+        </section>
+      </section>
+
+      <section class="page" id="videoPage">
+        <div class="tool-grid">
+          <form class="panel stack" id="videoForm">
+            <div class="panel-heading">
+              <h2>Video Post Generator</h2>
+              <p>Create short-form branded video posts with the same saved branding.</p>
+            </div>
+
+            <label class="drop-zone" for="videoInput" id="videoDrop">
+              <input id="videoInput" type="file" accept="video/mp4,video/quicktime,video/webm" />
+              <span class="drop-icon">▶</span>
+              <strong>Upload short video</strong>
+              <small>MP4, MOV or WEBM</small>
+            </label>
+
+            <div class="media-preview is-hidden" id="videoPreviewWrap">
+              <video id="videoPreview" controls playsinline></video>
+              <div class="preview-actions">
+                <button type="button" class="secondary-button" id="replaceVideoBtn">Replace</button>
+                <button type="button" class="ghost-button" id="removeVideoBtn">Remove</button>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <label>
+                <span>Title / main heading</span>
+                <input id="videoTitleInput" type="text" value="Boost shopfront visibility" />
+              </label>
+              <label>
+                <span>Subject line</span>
+                <input id="videoSubjectInput" type="text" value="Ready to make a statement?" />
+              </label>
+              <label>
+                <span>Tagline</span>
+                <input id="videoTaglineInput" type="text" value="Make your brand move." />
+              </label>
+              <label>
+                <span>Button text</span>
+                <input id="videoCtaInput" type="text" value="Get noticed today!" />
+              </label>
+            </div>
+
+            <div class="split-fields">
+              <label>
+                <span>Video size</span>
+                <select id="videoPresetSelect"></select>
+              </label>
+              <label>
+                <span>Overlay style</span>
+                <select id="videoLayoutSelect"></select>
+              </label>
+            </div>
+
+            <div class="custom-size" id="videoCustomSize">
+              <label>
+                <span>Width</span>
+                <input id="videoCustomWidth" type="number" min="320" max="4000" value="1080" />
+              </label>
+              <label>
+                <span>Height</span>
+                <input id="videoCustomHeight" type="number" min="320" max="4000" value="1920" />
+              </label>
+            </div>
+
+            <button class="primary-button" type="submit">Preview Video Post</button>
+          </form>
+
+          <aside class="panel stack">
+            <div class="panel-heading">
+              <h2>Video Controls</h2>
+              <p>Trim, mute and export a rendered overlay preview.</p>
+            </div>
+
+            <div class="control-grid">
+              <label>
+                <span>Trim start seconds</span>
+                <input id="trimStart" type="number" min="0" step="0.1" value="0" />
+              </label>
+              <label>
+                <span>Trim end seconds</span>
+                <input id="trimEnd" type="number" min="0" step="0.1" value="0" />
+              </label>
+              <label>
+                <span>Logo placement</span>
+                <select id="videoLogoPlacement">
+                  <option value="top-left">Top left</option>
+                  <option value="top-center">Top centre</option>
+                  <option value="top-right">Top right</option>
+                  <option value="bottom-center">Bottom centre</option>
+                  <option value="badge">Circle badge</option>
+                  <option value="none">No logo</option>
+                </select>
+              </label>
+              <label>
+                <span>Overlay colour</span>
+                <input id="videoOverlayColor" type="color" value="#201c1c" />
+              </label>
+              <label>
+                <span>Accent colour</span>
+                <input id="videoAccentColor" type="color" value="#17b8e7" />
+              </label>
+              <label class="check-row">
+                <input id="videoMuted" type="checkbox" checked />
+                <span>Mute audio</span>
+              </label>
+            </div>
+
+            <div class="video-canvas-wrap">
+              <canvas id="videoCanvas" width="540" height="960"></canvas>
+            </div>
+
+            <div class="export-row">
+              <button class="secondary-button" id="exportMp4Btn" type="button">Export MP4</button>
+              <button class="secondary-button" id="exportWebmBtn" type="button">Export WEBM</button>
+            </div>
+            <p class="helper-text" id="videoStatus">Browser export uses WebM where MP4 recording is unavailable.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="page" id="settingsPage">
+        <form class="panel settings-panel stack" id="settingsForm">
+          <div class="panel-heading">
+            <h2>Business Settings</h2>
+            <p>Save branding for every image and video layout.</p>
+          </div>
+
+          <div class="settings-layout">
+            <div class="stack">
+              <label class="drop-zone compact" for="logoInput" id="logoDrop">
+                <input id="logoInput" type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" />
+                <span class="drop-icon">◎</span>
+                <strong>Upload business logo</strong>
+                <small>Used in post designs</small>
+              </label>
+              <div class="logo-preview" id="logoPreviewWrap">
+                <img id="logoPreview" alt="Business logo preview" />
+                <span id="logoFallback">Jigsaw<br />Signs + Print</span>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <label>
+                <span>Business name</span>
+                <input id="businessName" type="text" value="Jigsaw Signs + Print" />
+              </label>
+              <label>
+                <span>Website</span>
+                <input id="website" type="url" value="https://jigsawsigns.com.au" />
+              </label>
+              <label>
+                <span>Phone number</span>
+                <input id="phone" type="tel" value="" />
+              </label>
+              <label>
+                <span>Email</span>
+                <input id="email" type="email" value="" />
+              </label>
+              <label>
+                <span>Brand colour 1</span>
+                <input id="brandColour1" type="color" value="#17b8e7" />
+              </label>
+              <label>
+                <span>Brand colour 2</span>
+                <input id="brandColour2" type="color" value="#ffffff" />
+              </label>
+              <label>
+                <span>Dark background</span>
+                <input id="darkColour" type="color" value="#201c1c" />
+              </label>
+              <label>
+                <span>Light background</span>
+                <input id="lightColour" type="color" value="#ffffff" />
+              </label>
+              <label>
+                <span>Default font</span>
+                <select id="defaultFont">
+                  <option value="Inter">Inter</option>
+                  <option value="Montserrat">Montserrat</option>
+                  <option value="Barlow Condensed">Barlow Condensed</option>
+                </select>
+              </label>
+              <label>
+                <span>Default CTA</span>
+                <input id="defaultCta" type="text" value="Get noticed today!" />
+              </label>
+              <label>
+                <span>Default export size</span>
+                <select id="defaultExportSize"></select>
+              </label>
+            </div>
+          </div>
+
+          <details class="supabase-box">
+            <summary>Supabase connection</summary>
+            <div class="field-grid">
+              <label>
+                <span>Supabase URL</span>
+                <input id="supabaseUrl" type="url" placeholder="https://your-project.supabase.co" />
+              </label>
+              <label>
+                <span>Anon public key</span>
+                <input id="supabaseAnonKey" type="password" placeholder="Paste anon key" />
+              </label>
+              <label>
+                <span>Storage bucket</span>
+                <input id="supabaseBucket" type="text" value="social-post-assets" />
+              </label>
+            </div>
+            <p class="helper-text">
+              These values are stored in this browser. Use the SQL in <code>supabase.sql</code> to create tables.
+            </p>
+          </details>
+
+          <button class="primary-button" type="submit">Save Settings</button>
+          <p class="helper-text" id="settingsStatus">Settings are loaded from this browser until Supabase is connected.</p>
+        </form>
+      </section>
+    </main>
+
+    <template id="layoutCardTemplate">
+      <article class="layout-card">
+        <button type="button" class="canvas-button">
+          <canvas></canvas>
+        </button>
+        <div class="card-footer">
+          <strong></strong>
+          <span></span>
+        </div>
+      </article>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
