@@ -129,7 +129,8 @@ function initSettings() {
     default_export_size: "instagram-square",
     supabase_url: "",
     supabase_anon_key: "",
-    supabase_bucket: "social-post-assets",
+    supabase_bucket: "social-media-post-generator",
+    supabase_folder: "social-media-post-generator",
     ...JSON.parse(localStorage.getItem("smpg-settings") || "{}"),
   };
 
@@ -174,7 +175,8 @@ function applySettingsToControls() {
   $("#defaultExportSize").value = s.default_export_size || "instagram-square";
   $("#supabaseUrl").value = s.supabase_url || "";
   $("#supabaseAnonKey").value = s.supabase_anon_key || "";
-  $("#supabaseBucket").value = s.supabase_bucket || "social-post-assets";
+  $("#supabaseBucket").value = s.supabase_bucket || "social-media-post-generator";
+  $("#supabaseFolder").value = s.supabase_folder || "social-media-post-generator";
   $("#ctaInput").value = s.default_cta || $("#ctaInput").value;
   $("#videoCtaInput").value = s.default_cta || $("#videoCtaInput").value;
   $("#backgroundColor").value = s.dark_colour || "#201c1c";
@@ -202,7 +204,8 @@ function readSettingsFromControls() {
     default_export_size: $("#defaultExportSize").value,
     supabase_url: $("#supabaseUrl").value.trim(),
     supabase_anon_key: $("#supabaseAnonKey").value.trim(),
-    supabase_bucket: $("#supabaseBucket").value.trim() || "social-post-assets",
+    supabase_bucket: $("#supabaseBucket").value.trim() || "social-media-post-generator",
+    supabase_folder: sanitizePathPart($("#supabaseFolder").value.trim() || "social-media-post-generator"),
   };
 }
 
@@ -314,6 +317,7 @@ function getSelectedPreset(kind = "image") {
 function renderEmptyLayouts() {
   $("#layoutGrid").innerHTML = "";
   $("#imageStatus").textContent = "Add an image and click Generate Posts.";
+  drawSelectedPreviewPlaceholder();
 }
 
 function renderLayouts() {
@@ -327,6 +331,8 @@ function renderLayouts() {
   const preset = getSelectedPreset("image");
   const content = getImageContent();
   const controls = getImageControls();
+
+  drawSelectedPreview(preset, content, controls);
 
   LAYOUTS.forEach((layout) => {
     const card = $("#layoutCardTemplate").content.firstElementChild.cloneNode(true);
@@ -352,6 +358,34 @@ function renderLayouts() {
 
 function markSelectedLayout() {
   $$(".layout-card").forEach((card) => card.classList.toggle("is-selected", card.dataset.layout === state.selectedLayout));
+}
+
+function drawSelectedPreview(preset, content, controls) {
+  const canvas = $("#selectedPreviewCanvas");
+  canvas.width = preset.width;
+  canvas.height = preset.height;
+  drawPost(canvas, state.selectedLayout, preset, content, controls);
+  const layout = LAYOUTS.find((item) => item.id === state.selectedLayout);
+  $("#selectedPreviewLabel").textContent = layout ? layout.name : "Selected layout";
+}
+
+function drawSelectedPreviewPlaceholder() {
+  const canvas = $("#selectedPreviewCanvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width = 1080;
+  canvas.height = 1080;
+  ctx.fillStyle = "#201c1c";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#17b8e7";
+  ctx.beginPath();
+  ctx.roundRect(280, 420, 520, 150, 28);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 48px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("Preview appears here", 540, 495);
+  $("#selectedPreviewLabel").textContent = "No post yet";
 }
 
 function drawPost(canvas, layoutId, preset, content, controls) {
@@ -555,22 +589,39 @@ function drawCurveLine(ctx, w, y, color, depth) {
 
 function drawTextBlock(ctx, content, x, y, width, controls, align, color, baseSize, accentColor) {
   const scale = controls.textScale || 1;
-  const font = state.settings.default_font || "Inter";
+  const font = fontStack(state.settings.default_font || "Inter");
   const textAlign = controls.textAlign || align;
   ctx.textAlign = textAlign;
   ctx.textBaseline = "top";
   const tx = textAlign === "left" ? x : textAlign === "right" ? x + width : x + width / 2;
+  ctx.save();
+  ctx.shadowColor = needsTextShadow(color) ? "rgba(0,0,0,0.35)" : "rgba(255,255,255,0.45)";
+  ctx.shadowBlur = Math.max(2, baseSize * 0.06);
+  ctx.shadowOffsetY = Math.max(1, baseSize * 0.025);
+  ctx.lineJoin = "round";
   ctx.fillStyle = accentColor || color;
-  ctx.font = `600 ${baseSize * 0.48 * scale}px ${font}`;
+  ctx.font = `700 ${baseSize * 0.5 * scale}px ${font}`;
   wrapText(ctx, content.subject, tx, y, width, baseSize * 0.56 * scale);
   ctx.fillStyle = color;
-  ctx.font = `800 ${baseSize * scale}px ${font}`;
+  ctx.strokeStyle = textStrokeFor(color);
+  ctx.lineWidth = Math.max(2, baseSize * 0.035 * scale);
+  ctx.font = `900 ${baseSize * scale}px ${font}`;
   const subjectLines = measureLines(ctx, content.subject, width).length || 1;
-  wrapText(ctx, content.title, tx, y + subjectLines * baseSize * 0.58 * scale + baseSize * 0.1, width, baseSize * 1.02 * scale);
+  wrapText(
+    ctx,
+    content.title,
+    tx,
+    y + subjectLines * baseSize * 0.58 * scale + baseSize * 0.1,
+    width,
+    baseSize * 1.02 * scale,
+    true,
+  );
   if (content.tagline) {
-    ctx.font = `500 ${baseSize * 0.36 * scale}px ${font}`;
+    ctx.lineWidth = Math.max(1, baseSize * 0.018 * scale);
+    ctx.font = `600 ${baseSize * 0.38 * scale}px ${font}`;
     wrapText(ctx, content.tagline, tx, y + baseSize * 2.6 * scale, width, baseSize * 0.46 * scale);
   }
+  ctx.restore();
 }
 
 function drawButton(ctx, label, x, y, w, h, fill, color = "#fff") {
@@ -578,11 +629,18 @@ function drawButton(ctx, label, x, y, w, h, fill, color = "#fff") {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, h * 0.22);
   ctx.fill();
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.22)";
+  ctx.shadowBlur = Math.max(2, h * 0.04);
   ctx.fillStyle = color;
-  ctx.font = `800 ${h * 0.38}px Inter`;
+  ctx.strokeStyle = textStrokeFor(color);
+  ctx.lineWidth = Math.max(1.5, h * 0.035);
+  ctx.font = `900 ${h * 0.38}px ${fontStack("Inter")}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  ctx.strokeText(label, x + w / 2, y + h / 2, w * 0.86);
   ctx.fillText(label, x + w / 2, y + h / 2, w * 0.86);
+  ctx.restore();
 }
 
 function drawLogo(ctx, w, h, placement, light, dark, forcedX, forcedY, forcedSize) {
@@ -619,9 +677,12 @@ function drawLogo(ctx, w, h, placement, light, dark, forcedX, forcedY, forcedSiz
   ctx.fillText(name.split(" ")[0], x, y, size * 1.2);
 }
 
-function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+function wrapText(ctx, text, x, y, maxWidth, lineHeight, stroke = false) {
   const lines = measureLines(ctx, text, maxWidth);
-  lines.forEach((line, index) => ctx.fillText(line, x, y + index * lineHeight, maxWidth));
+  lines.forEach((line, index) => {
+    if (stroke) ctx.strokeText(line, x, y + index * lineHeight, maxWidth);
+    ctx.fillText(line, x, y + index * lineHeight, maxWidth);
+  });
 }
 
 function measureLines(ctx, text, maxWidth) {
@@ -662,7 +723,7 @@ async function saveGeneratedPost() {
   if (!client) return;
   const content = getImageContent();
   const preset = getSelectedPreset("image");
-  await client.from("saved_posts").insert({
+  await client.from("smpg_saved_posts").insert({
     title: content.title,
     subject_line: content.subject,
     tagline: content.tagline,
@@ -864,7 +925,7 @@ async function saveVideoPost() {
   if (!client) return;
   const content = getVideoContent();
   const preset = getSelectedPreset("video");
-  await client.from("saved_video_posts").insert({
+  await client.from("smpg_saved_video_posts").insert({
     title: content.title,
     subject_line: content.subject,
     tagline: content.tagline,
@@ -881,17 +942,18 @@ async function saveVideoPost() {
 async function saveBusinessSettings() {
   const client = getSupabaseClient();
   if (!client) return;
-  const { supabase_url, supabase_anon_key, supabase_bucket, ...payload } = state.settings;
-  await client.from("business_settings").upsert({ id: "00000000-0000-0000-0000-000000000001", ...payload });
+  const { supabase_url, supabase_anon_key, supabase_bucket, supabase_folder, ...payload } = state.settings;
+  await client.from("smpg_business_settings").upsert({ id: "00000000-0000-0000-0000-000000000001", ...payload });
 }
 
 async function uploadAsset(file, folder) {
   const client = getSupabaseClient();
   if (!client || !file) return "";
-  const bucket = state.settings.supabase_bucket || "social-post-assets";
+  const bucket = state.settings.supabase_bucket || "social-media-post-generator";
+  const appFolder = sanitizePathPart(state.settings.supabase_folder || "social-media-post-generator");
   const safeName = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
-  const path = `${folder}/${Date.now()}-${safeName}`;
-  const { error } = await client.storage.from(bucket).upload(path, file, { upsert: true });
+  const path = `${appFolder}/${folder}/${Date.now()}-${safeName}`;
+  const { error } = await client.storage.from(bucket).upload(path, file, { upsert: false });
   if (error) {
     console.warn(error);
     return "";
@@ -904,6 +966,15 @@ function getSupabaseClient() {
   readSettingsFromControls();
   if (!state.settings.supabase_url || !state.settings.supabase_anon_key || !window.supabase) return null;
   return window.supabase.createClient(state.settings.supabase_url, state.settings.supabase_anon_key);
+}
+
+function sanitizePathPart(value) {
+  return String(value || "social-media-post-generator")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9/_-]+/g, "-")
+    .replace(/^\/+|\/+$/g, "")
+    .replace(/\/{2,}/g, "/") || "social-media-post-generator";
 }
 
 function loadImage(src) {
@@ -944,4 +1015,22 @@ function makeFilename(prefix, title, platform, extension) {
   const safePlatform = String(platform || "Custom").replace(/[^a-z0-9]+/gi, "-");
   const date = new Date().toISOString().slice(0, 10);
   return `${prefix}_${safeTitle}_${safePlatform}_${date}.${extension}`;
+}
+
+function fontStack(name) {
+  const safe = String(name || "Inter").replace(/["\\]/g, "");
+  return `"${safe}", Arial, Helvetica, sans-serif`;
+}
+
+function textStrokeFor(color) {
+  return needsTextShadow(color) ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.7)";
+}
+
+function needsTextShadow(color) {
+  const hex = String(color || "#ffffff").replace("#", "");
+  if (hex.length !== 6) return true;
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150;
 }

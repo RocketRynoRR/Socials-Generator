@@ -107,6 +107,14 @@
               <p>Fine tune the selected layout before export.</p>
             </div>
 
+            <div class="selected-preview">
+              <div class="preview-title-row">
+                <strong>Selected Preview</strong>
+                <span id="selectedPreviewLabel">No post yet</span>
+              </div>
+              <canvas id="selectedPreviewCanvas" width="1080" height="1080"></canvas>
+            </div>
+
             <div class="control-grid">
               <label>
                 <span>Layout</span>
@@ -375,23 +383,28 @@
           </div>
 
           <details class="supabase-box">
-            <summary>Supabase connection</summary>
+            <summary>Supabase connection for this app only</summary>
             <div class="field-grid">
               <label>
-                <span>Supabase URL</span>
+                <span>Existing Supabase project URL</span>
                 <input id="supabaseUrl" type="url" placeholder="https://your-project.supabase.co" />
               </label>
               <label>
-                <span>Anon public key</span>
+                <span>Existing project anon public key</span>
                 <input id="supabaseAnonKey" type="password" placeholder="Paste anon key" />
               </label>
               <label>
-                <span>Storage bucket</span>
-                <input id="supabaseBucket" type="text" value="social-post-assets" />
+                <span>App-only storage bucket</span>
+                <input id="supabaseBucket" type="text" value="social-media-post-generator" />
+              </label>
+              <label>
+                <span>App-only upload folder</span>
+                <input id="supabaseFolder" type="text" value="social-media-post-generator" />
               </label>
             </div>
             <p class="helper-text">
-              These values are stored in this browser. Use the SQL in <code>supabase.sql</code> to create tables.
+              This app uses its own tables named <code>smpg_*</code> and uploads only inside the app-only bucket/folder above.
+              It will not delete, replace or edit files already in your Supabase project.
             </p>
           </details>
 

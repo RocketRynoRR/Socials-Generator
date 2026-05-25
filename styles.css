@@ -311,6 +311,41 @@ input[type="range"] {
   accent-color: var(--accent);
 }
 
+.selected-preview {
+  position: sticky;
+  top: 68px;
+  z-index: 4;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--panel) 96%, var(--accent));
+  box-shadow: 0 14px 34px rgba(24, 22, 23, 0.1);
+}
+
+.preview-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.preview-title-row span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+#selectedPreviewCanvas {
+  display: block;
+  width: 100%;
+  max-height: 58vh;
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: #111;
+}
+
 .results-section {
   margin-top: 18px;
 }

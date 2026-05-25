@@ -25,18 +25,27 @@ A mobile-first GitHub Pages web app for creating branded image and video social 
 5. Select the `main` branch and `/root`.
 6. Open the generated GitHub Pages URL.
 
-## Supabase Setup
+## Supabase Setup For An Existing Project
 
-1. Create a Supabase project.
+1. Open your existing Supabase project.
 2. Open the SQL Editor.
 3. Run the contents of `supabase.sql`.
 4. In the app, open `Settings`.
-5. Expand `Supabase connection`.
+5. Expand `Supabase connection for this app only`.
 6. Paste your Supabase project URL and anon public key.
-7. Keep the bucket name as `social-post-assets`, unless you changed it in the SQL.
+7. Keep the bucket name as `social-media-post-generator`, unless you intentionally changed it in the SQL.
+8. Keep the upload folder as `social-media-post-generator`.
 8. Click `Save Settings`.
 
 The app stores Supabase connection details in the browser. Uploaded images, logos and videos are sent to Supabase Storage when credentials are configured. Settings are always saved locally as a fallback.
+
+The Supabase setup is intentionally isolated:
+
+- Tables are prefixed with `smpg_`: `smpg_business_settings`, `smpg_saved_posts`, and `smpg_saved_video_posts`.
+- Storage uses the app-only bucket `social-media-post-generator`.
+- Uploaded files are placed inside the folder prefix `social-media-post-generator/images`, `social-media-post-generator/logos`, or `social-media-post-generator/videos`.
+- Uploads use unique timestamped filenames and do not overwrite existing files.
+- The SQL uses `create table if not exists` and `on conflict do nothing`, so it does not delete or alter unrelated existing tables or buckets.
 
 ## Notes
 
